@@ -62,7 +62,7 @@ if (releasePackagingRequested && !releaseSigningConfigured && !allowUnsignedRele
 android {
     namespace = "inmerzion.statusline"
     compileSdk = 37
-    compileSdkMinor = 0
+    compileSdkMinor = 1
 
     defaultConfig {
         applicationId = "inmerzion.statusline"
@@ -149,7 +149,7 @@ dependencies {
     implementation(platform("com.google.firebase:firebase-bom:34.19.0"))
     implementation("com.google.firebase:firebase-installations")
     implementation("com.google.firebase:firebase-messaging")
-    // Compose 1.12 requires compileSdk 37; targetSdk remains independently pinned to 36.
+    // Compose 1.13 requires compileSdk 37.1; targetSdk remains independently pinned to 36.
     val composeBOM = platform("androidx.compose:compose-bom:2026.11.01")
 
     implementation(composeBOM)

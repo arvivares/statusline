@@ -5,12 +5,12 @@ Cliente Android nativo del Statusline Relay Protocol v1. La aplicación reclama 
 ## Requisitos
 
 - JDK 17
-- Android SDK Platform 37.0
+- Android SDK Platform 37.1
 - Android SDK Build Tools 36.0.0 o posterior
 
-La aplicación compila contra API 37.0 para usar Compose 1.12, pero conserva `targetSdk 36`
+La aplicación compila contra API 37.1 para usar Compose 1.13, pero conserva `targetSdk 36`
 y usa `minSdk 24` (Android 7.0 o posterior) desde el build `0.1.38 (36)`. En
-línea de comandos, el identificador exacto del paquete es `platforms;android-37.0`.
+línea de comandos, el identificador exacto del paquete es `platforms;android-37.1`.
 
 El mínimo se elevó con autorización explícita para conservar la protección automática
 de Google Play, que exige API 24. No cambia el paquete, firma, emparejamiento o permisos;
