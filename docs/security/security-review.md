@@ -338,3 +338,31 @@ credentials, mobile pairing, encryption, API routes or database migrations chang
 
 Reviewed primary sources: [v3.0 action manifest](https://github.com/SignPath/github-action-submit-signing-request/blob/f6d04783b4569d051e0c80105fe66e82819d0092/action.yml)
 and [complete upstream comparison](https://github.com/SignPath/github-action-submit-signing-request/compare/c92b958760219087e01f8d67a1669ed57afe2627...f6d04783b4569d051e0c80105fe66e82819d0092).
+
+### SignPath action v3.1 review — 29 November 2026
+
+Scope: Dependabot PR #142, the upstream action manifest and bundled signing workflow,
+HTTP client and artifact downloader. This targeted review does not certify every
+bundled third-party module or replace a live signing test.
+
+- **Info, resolved — stale integrity guard** (OWASP A08): update the release
+  preflight and dependency-policy checks to the reviewed immutable commit
+  `4a84eb4ad763290f059275786f2deed97c2c672b`. Both signing stages retain the
+  explicit Windows signing opt-in, read-only permissions and artifact-ID inputs.
+- **Info, reviewed — action compatibility:** v3.1 keeps Node 24, the HTTPS connector
+  endpoint and the inputs used by Statusline. It switches its bundled client to
+  fetch with bounded retries and timeouts and removes the `signpath-api-url`
+  output, which Statusline does not consume. The workflow retains its one-hour
+  wait limit, temporary output directories and independent signature checks.
+- **Info, remaining operational gate:** Windows remains `unsigned-preview`.
+  No signing request or production release was triggered by this update. Validate
+  both live signing stages, returned publisher identity and clean-machine
+  installation before enabling the SignPath profile.
+
+No new critical or high finding was identified in the inspected signing paths.
+The exact-pin policy checks remain enforced; agent credentials, mobile pairing
+and relay contracts are outside this change.
+
+Reviewed primary sources: [v3.1 action manifest](https://github.com/SignPath/github-action-submit-signing-request/blob/4a84eb4ad763290f059275786f2deed97c2c672b/action.yml),
+[bundled action](https://github.com/SignPath/github-action-submit-signing-request/blob/4a84eb4ad763290f059275786f2deed97c2c672b/index.js)
+and [upstream comparison](https://github.com/SignPath/github-action-submit-signing-request/compare/f6d04783b4569d051e0c80105fe66e82819d0092...4a84eb4ad763290f059275786f2deed97c2c672b).
