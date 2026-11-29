@@ -74,12 +74,14 @@ jobs:
                       if (workflow["path"] != ".github/workflows/tauri-linux-validation.yml" or
                           workflow["status"] != "completed"):
                           continue
-                      # Only this validation workflow and the input-driving shell
-                      # harness may differ. All native, frontend, lockfile,
-                      # packaging, build-profile and protocol inputs must match.
+                      # Only CI orchestration and the input-driving shell harness
+                      # may differ. Native/frontend sources, lockfiles, packaging,
+                      # Cargo profiles and protocol inputs must match. Use the
+                      # force_build input when changing compiler environment flags.
                       equivalent = subprocess.run([
                           "git", "diff", "--quiet", sha, "HEAD", "--", ".",
                           ":(exclude).github/workflows/tauri-linux-validation.yml",
+                          ":(exclude).github/workflows/desktop-installers.yml",
                           ":(exclude)apps/desktop/scripts/smoke-dialog-linux.sh"])
                       if equivalent.returncode == 0:
                           run_id, name = str(source["id"]), artifact["name"]
@@ -124,7 +126,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            dbus-x11 file rpm xvfb xauth xdotool libegl1 libgl1-mesa-dri \
+            dbus-x11 file rpm xvfb xauth xdotool openbox libegl1 libgl1-mesa-dri \
             libwayland-client0 libwayland-server0 libwayland-cursor0 libwayland-egl1 \
             xdg-desktop-portal xdg-desktop-portal-gtk zenity
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

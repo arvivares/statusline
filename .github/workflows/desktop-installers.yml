@@ -449,6 +449,7 @@ jobs:
             xauth \
             xvfb \
             xdotool \
+            openbox \
             xdg-desktop-portal \
             xdg-desktop-portal-gtk \
             zenity \

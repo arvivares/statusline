@@ -5,7 +5,7 @@ set -euo pipefail
   echo 'Usage: smoke-dialog-linux.sh <dialog-smoke executable>, as a non-root Linux user.' >&2
   exit 2
 }
-for tool in realpath xvfb-run dbus-run-session dbus-update-activation-environment xdotool; do
+for tool in realpath xvfb-run dbus-run-session dbus-update-activation-environment xdotool openbox; do
   command -v "$tool" >/dev/null || { echo "Missing tool: $tool" >&2; exit 1; }
 done
 executable=$(realpath -- "$1")
@@ -22,11 +22,16 @@ set -euo pipefail
 executable=$1
 evidence=$2
 probe_pid=""
+wm_pid=""
 cleanup() {
   local probe_exit=$?
   if [[ -n $probe_pid ]]; then
     kill "$probe_pid" 2>/dev/null || true
     wait "$probe_pid" 2>/dev/null || true
+  fi
+  if [[ -n $wm_pid ]]; then
+    kill "$wm_pid" 2>/dev/null || true
+    wait "$wm_pid" 2>/dev/null || true
   fi
   if [[ $probe_exit != 0 ]]; then
     echo 'Isolated picker logs (test fixtures only):' >&2
@@ -38,6 +43,10 @@ cleanup() {
 }
 trap cleanup EXIT
 dbus-update-activation-environment DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_RUNTIME_DIR
+openbox --sm-disable > "$evidence/window-manager.log" 2>&1 &
+wm_pid=$!
+sleep 0.5
+kill -0 "$wm_pid"
 for mode in select cancel; do
   "$executable" "$evidence/$mode.result" "$evidence/fixture.txt" "$mode" > "$evidence/$mode.log" 2>&1 &
   probe_pid=$!
@@ -49,7 +58,7 @@ for mode in select cancel; do
     sleep 0.2
   done
   [[ -n $dialog ]] || { echo 'Native file picker did not appear.' >&2; exit 1; }
-  xdotool windowfocus --sync "$dialog"
+  xdotool windowactivate --sync "$dialog"
   # A mapped top-level window can precede its GTK entry widgets. Use real
   # XTest keyboard input after focus settles, not XSendEvent to the window.
   sleep 0.5
@@ -58,6 +67,14 @@ for mode in select cancel; do
     sleep 0.2
     xdotool type --clearmodifiers -- "$evidence/fixture.txt"
     xdotool key --clearmodifiers Return
+    # GTK versions differ on whether location-entry activation also accepts
+    # the chooser. If it remains open, activate its Open button explicitly.
+    sleep 0.5
+    if [[ ! -f "$evidence/$mode.result" ]] &&
+        xdotool search --onlyvisible --name '^Statusline dialog smoke$' 2>/dev/null | grep -qx "$dialog"; then
+      xdotool windowactivate --sync "$dialog"
+      xdotool key --clearmodifiers alt+o
+    fi
   else
     xdotool key --clearmodifiers Escape
   fi
