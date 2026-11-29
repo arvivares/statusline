@@ -50,12 +50,16 @@ for mode in select cancel; do
   done
   [[ -n $dialog ]] || { echo 'Native file picker did not appear.' >&2; exit 1; }
   xdotool windowfocus --sync "$dialog"
+  # A mapped top-level window can precede its GTK entry widgets. Use real
+  # XTest keyboard input after focus settles, not XSendEvent to the window.
+  sleep 0.5
   if [[ $mode == select ]]; then
-    xdotool key --window "$dialog" ctrl+l
-    xdotool type --clearmodifiers --window "$dialog" -- "$evidence/fixture.txt"
-    xdotool key --window "$dialog" Return
+    xdotool key --clearmodifiers ctrl+l
+    sleep 0.2
+    xdotool type --clearmodifiers -- "$evidence/fixture.txt"
+    xdotool key --clearmodifiers Return
   else
-    xdotool key --window "$dialog" Escape
+    xdotool key --clearmodifiers Escape
   fi
   wait "$probe_pid"
   probe_pid=""
