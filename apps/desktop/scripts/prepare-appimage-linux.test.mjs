@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   inventory,
+  findLinuxInstaller,
   prepareAppDir,
   repackUnsignedAppImage,
   resolveAppImagePlugin,
@@ -65,6 +66,46 @@ async function fixture() {
   );
   return root;
 }
+
+describe("Linux installer inventory", () => {
+  it("finds the application installer while excluding Tauri's copied tools", async () => {
+    await fixture();
+    const root = join(temporary, "bundle");
+    await mkdir(join(root, "appimage/tools"), { recursive: true });
+    const app = join(
+      root,
+      "appimage/Statusline Companion_0.1.40_amd64.AppImage",
+    );
+    await writeFile(app, elf);
+    await writeFile(join(root, "appimage/tools/linuxdeploy.AppImage"), elf);
+    await writeFile(
+      join(root, "appimage/tools/linuxdeploy-plugin-appimage.AppImage"),
+      elf,
+    );
+    expect(await findLinuxInstaller(root, ".AppImage")).toBe(app);
+  });
+
+  it("accepts a flat downloaded package and rejects real duplicate installers", async () => {
+    await fixture();
+    const root = join(temporary, "downloads");
+    await mkdir(root);
+    const app = join(root, "Statusline Companion.deb");
+    await writeFile(app, "fixture");
+    expect(await findLinuxInstaller(root, ".deb")).toBe(app);
+    await writeFile(join(root, "another.deb"), "fixture");
+    await expect(findLinuxInstaller(root, ".deb")).rejects.toThrow("found 2");
+  });
+
+  it("does not accept an output-tool directory as an application installer", async () => {
+    await fixture();
+    const root = join(temporary, "bundle");
+    await mkdir(join(root, "appimage/tools"), { recursive: true });
+    await writeFile(join(root, "appimage/tools/tool.AppImage"), elf);
+    await expect(findLinuxInstaller(root, ".AppImage")).rejects.toThrow(
+      "found 0",
+    );
+  });
+});
 
 describe.skipIf(process.platform === "win32")(
   "Tauri AppImage output tool selection",

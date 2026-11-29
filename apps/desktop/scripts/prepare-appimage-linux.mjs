@@ -234,6 +234,34 @@ function run(command, args, options = {}) {
   return result.stdout?.trim();
 }
 
+export async function findLinuxInstaller(directory, suffix) {
+  requireCondition(
+    [".deb", ".rpm", ".AppImage"].includes(suffix),
+    "Unexpected installer extension.",
+  );
+  const root = await realpath(directory);
+  const matches = [];
+  async function visit(relative = "") {
+    for (const item of await readdir(join(root, relative), {
+      withFileTypes: true,
+    })) {
+      const child = join(relative, item.name);
+      // Tauri 2.13 copies linuxdeploy/output tools here. They are build tools,
+      // never installers. Other duplicate output artifacts still fail closed.
+      if (child === join("appimage", "tools")) continue;
+      if (item.isDirectory()) await visit(child);
+      else if (item.isFile() && item.name.endsWith(suffix))
+        matches.push(join(root, child));
+    }
+  }
+  await visit();
+  requireCondition(
+    matches.length === 1,
+    `Expected one ${suffix} installer in ${root}, found ${matches.length}`,
+  );
+  return matches[0];
+}
+
 async function prepareBundle(bundleArgument) {
   requireCondition(
     process.platform === "linux" && process.arch === "x64",
@@ -381,7 +409,9 @@ if (
 ) {
   const [argument, ...extra] = process.argv.slice(2);
   try {
-    if (argument === "--verify-appdir" && extra.length === 1) {
+    if (argument === "--find-installer" && extra.length === 2) {
+      console.log(await findLinuxInstaller(extra[0], extra[1]));
+    } else if (argument === "--verify-appdir" && extra.length === 1) {
       await verifyAppDir(await realpath(extra[0]));
       console.log("AppImage compatibility policy verified.");
     } else {

@@ -23,10 +23,18 @@ executable=$1
 evidence=$2
 probe_pid=""
 cleanup() {
+  local probe_exit=$?
   if [[ -n $probe_pid ]]; then
     kill "$probe_pid" 2>/dev/null || true
     wait "$probe_pid" 2>/dev/null || true
   fi
+  if [[ $probe_exit != 0 ]]; then
+    echo 'Isolated picker logs (test fixtures only):' >&2
+    for log in "$evidence"/*.log; do
+      [[ ! -f $log ]] || tail -n 60 "$log" >&2
+    done
+  fi
+  exit "$probe_exit"
 }
 trap cleanup EXIT
 dbus-update-activation-environment DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_RUNTIME_DIR
