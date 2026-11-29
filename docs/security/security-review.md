@@ -204,14 +204,17 @@ merged and its dependency graph is rescanned; it has not been dismissed.
 - **Advisory:**
   [RUSTSEC-2024-0429](https://rustsec.org/advisories/RUSTSEC-2024-0429.html) /
   [GHSA-wrw7-89jp-8q8g](https://github.com/advisories/GHSA-wrw7-89jp-8q8g)
-- **Scope:** Linux only; Tauri 2.11.5 resolves GTK 3 and `glib` 0.18.5. Windows and
+- **Scope:** Linux only; the deployed Tauri 2.12.2 line resolves GTK 3 and `glib` 0.18.5. Windows and
   macOS builds do not compile this dependency.
 - **Reachability:** The affected API is limited to `glib::VariantStrIter`. Neither
   Statusline nor its resolved runtime dependencies call `VariantStrIter` or
   `array_iter_str`; matches outside the API definition occur only in `glib`'s own tests
   and documentation.
-- **Constraint:** GTK 3 requires `glib ^0.18`, while the first scanner-recognized patched
-  release is 0.20.0. Tauri's stable GTK 4 migration is not yet available.
+- **Constraint:** The previous GTK 0.18 bindings require `glib ^0.18`, while the first
+  patched release is 0.20.0. Tauri 2.13.0 now supplies GTK 0.19 bindings with
+  `glib` 0.22.11, independently of the pending GTK 4 migration. The dialog plugin's
+  default GTK backend must be replaced by its supported XDG Portal feature to
+  avoid pulling the old GTK bindings back into the graph.
 - **Decision:** Accept the currently unreachable crash risk rather than vendor the GTK
   stack, depend on an unmaintained fork or falsify package versions. Dependabot remains
   enabled and the alert is dismissed as tolerable risk with this evidence.
@@ -220,6 +223,16 @@ merged and its dependency graph is rescanned; it has not been dismissed.
 - **Exit criteria:** Upgrade to a Tauri release resolving `glib >=0.20.0`, rebuild and
   smoke-test all Linux packages, then remove this exception. Progress is tracked in
   [issue #7](https://github.com/arvivares/statusline/issues/7).
+
+Candidate validation on 29 November 2026 resolves only `glib` 0.22.11 in the complete
+Cargo lockfile and the Linux dependency tree, using Tauri 2.13.0, tauri-build 2.8.0
+and the existing dialog plugin with `default-features = false` and `xdg-portal`.
+The Linux packages declare the portal, GTK backend and Zenity dependencies. A
+separate validation workflow builds unsigned Linux installers, checks their
+frontend IPC on Ubuntu 22.04 and 24.04, and tests native file selection and
+cancellation on the build runner. The advisory exception remains open until the
+candidate's platform and installer checks are complete; dependency resolution
+alone does not certify its rendering, signing or installation behavior.
 
 ## Operational recommendation
 

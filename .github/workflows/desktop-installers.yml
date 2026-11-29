@@ -448,6 +448,10 @@ jobs:
             wget \
             xauth \
             xvfb \
+            xdotool \
+            xdg-desktop-portal \
+            xdg-desktop-portal-gtk \
+            zenity \
             xdg-utils
 
       - name: Install frontend dependencies
@@ -778,6 +782,14 @@ jobs:
         if: runner.os == 'Linux'
         shell: bash
         run: bash ./scripts/smoke-installers-linux.sh ./src-tauri/target/release/bundle
+        working-directory: apps/desktop
+
+      - name: Validate XDG Portal file selection and cancellation
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          cargo build --locked --release --manifest-path src-tauri/Cargo.toml --example dialog-smoke
+          bash scripts/smoke-dialog-linux.sh src-tauri/target/release/examples/dialog-smoke
         working-directory: apps/desktop
 
       - name: Sign Linux installers with OpenPGP

@@ -1,0 +1,44 @@
+name: Linux GTK dependency validation
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/tauri-linux-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  advisory:
+    name: Check RUSTSEC-2024-0429 dependency graph
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Reject affected GLib releases in the complete Cargo lockfile
+        run: |
+          python3 - <<'PY'
+          import pathlib, tomllib
+          data = tomllib.loads(pathlib.Path("apps/desktop/src-tauri/Cargo.lock").read_text())
+          versions = [p["version"] for p in data["package"] if p["name"] == "glib"]
+          assert versions, "No GLib package found; review this validation for the new graph"
+          for version in versions:
+              assert "-" not in version, f"Review pre-release GLib {version} explicitly"
+              major, minor, _ = map(int, version.split("."))
+              assert not (major == 0 and 15 <= minor < 20), f"RUSTSEC-2024-0429: glib {version}"
+          print("RUSTSEC-2024-0429: unaffected GLib versions:", ", ".join(versions))
+          PY
+
+  linux-installers:
+    name: Build and test unsigned Linux packages
+    needs: advisory
+    uses: ./.github/workflows/desktop-installers.yml
+    with:
+      platform: linux
+      sign_windows: false
+      sign_macos: false
+      sign_linux: false
+      release: false
