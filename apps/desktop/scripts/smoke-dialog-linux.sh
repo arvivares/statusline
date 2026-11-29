@@ -5,7 +5,7 @@ set -euo pipefail
   echo 'Usage: smoke-dialog-linux.sh <dialog-smoke executable>, as a non-root Linux user.' >&2
   exit 2
 }
-for tool in realpath xvfb-run dbus-run-session dbus-update-activation-environment xdotool openbox; do
+for tool in realpath xvfb-run dbus-run-session dbus-update-activation-environment xdotool openbox scrot; do
   command -v "$tool" >/dev/null || { echo "Missing tool: $tool" >&2; exit 1; }
 done
 executable=$(realpath -- "$1")
@@ -62,10 +62,14 @@ for mode in select cancel; do
   # A mapped top-level window can precede its GTK entry widgets. Use real
   # XTest keyboard input after focus settles, not XSendEvent to the window.
   sleep 0.5
+  printf 'Picker mode=%s window=%s active=' "$mode" "$dialog"
+  xdotool getactivewindow getwindowname || true
+  scrot "$evidence/$mode-before.png"
   if [[ $mode == select ]]; then
     xdotool key --clearmodifiers ctrl+l
     sleep 0.2
     xdotool type --clearmodifiers -- "$evidence/fixture.txt"
+    scrot "$evidence/$mode-typed.png"
     xdotool key --clearmodifiers Return
     # GTK versions differ on whether location-entry activation also accepts
     # the chooser. If it remains open, activate its Open button explicitly.
@@ -75,6 +79,7 @@ for mode in select cancel; do
       xdotool windowactivate --sync "$dialog"
       xdotool key --clearmodifiers alt+o
     fi
+    scrot "$evidence/$mode-after.png"
   else
     xdotool key --clearmodifiers Escape
   fi

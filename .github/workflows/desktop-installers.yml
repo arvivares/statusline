@@ -450,6 +450,7 @@ jobs:
             xvfb \
             xdotool \
             openbox \
+            scrot \
             xdg-desktop-portal \
             xdg-desktop-portal-gtk \
             zenity \
