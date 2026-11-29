@@ -71,13 +71,19 @@ for mode in select cancel; do
     xdotool type --clearmodifiers -- "$evidence/fixture.txt"
     scrot "$evidence/$mode-typed.png"
     xdotool key --clearmodifiers Return
-    # GTK versions differ on whether location-entry activation also accepts
-    # the chooser. If it remains open, activate its Open button explicitly.
+    # Ubuntu 22.04's GTK3 portal leaves a valid location entry open and labels
+    # its action "Select". Click that observed bottom-right action rather than
+    # assuming an Open mnemonic. Newer portals already accept Return above.
     sleep 0.5
     if [[ ! -f "$evidence/$mode.result" ]] &&
         xdotool search --onlyvisible --name '^Statusline dialog smoke$' 2>/dev/null | grep -qx "$dialog"; then
       xdotool windowactivate --sync "$dialog"
-      xdotool key --clearmodifiers alt+o
+      geometry=$(xdotool getwindowgeometry --shell "$dialog")
+      width=$(printf '%s\n' "$geometry" | awk -F= '$1 == "WIDTH" { print $2 }')
+      height=$(printf '%s\n' "$geometry" | awk -F= '$1 == "HEIGHT" { print $2 }')
+      [[ $width =~ ^[0-9]+$ && $height =~ ^[0-9]+$ && $width -gt 100 && $height -gt 100 ]]
+      xdotool mousemove --sync --window "$dialog" "$((width - 48))" "$((height - 24))"
+      xdotool click --clearmodifiers 1
     fi
     scrot "$evidence/$mode-after.png"
   else
