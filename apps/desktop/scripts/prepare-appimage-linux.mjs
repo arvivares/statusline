@@ -267,15 +267,38 @@ async function prepareBundle(bundleArgument) {
     !(await exists(`${original}.asc`)) && !(await exists(`${original}.sig`)),
     "Never rewrite a signed installer. Rebuild an unsigned candidate first.",
   );
-  const plugin = join(
-    process.env.XDG_CACHE_HOME || join(homedir(), ".cache"),
-    "tauri/linuxdeploy-plugin-appimage.AppImage",
-  );
-  requireCondition(
-    await exists(plugin),
-    "Missing Tauri's cached AppImage output plugin. Complete the Tauri build first.",
-  );
+  const plugin = await resolveAppImagePlugin(output);
   await repackUnsignedAppImage(original, plugin);
+}
+
+export async function resolveAppImagePlugin(
+  output,
+  cache = process.env.XDG_CACHE_HOME || join(homedir(), ".cache"),
+) {
+  // Tauri 2.13 copies the exact tool used by this build beside the AppDir.
+  // Retain the reviewed architecture-specific and legacy cache layouts as
+  // fallbacks; do not search PATH or recursively execute arbitrary cache files.
+  const candidates = [
+    [output, "tools/linuxdeploy-plugin-appimage.AppImage"],
+    [
+      cache,
+      "tauri/linuxdeploy-plugin-appimage-x86_64/linuxdeploy-plugin-appimage.AppImage",
+    ],
+    [cache, "tauri/linuxdeploy-plugin-appimage.AppImage"],
+  ];
+  for (const [root, relative] of candidates) {
+    if (!(await exists(join(root, relative)))) continue;
+    const canonicalRoot = await realpath(root);
+    const info = await elf(canonicalRoot, relative);
+    requireCondition(
+      (info.mode & 0o111) !== 0,
+      "AppImage output plugin must be executable.",
+    );
+    return join(canonicalRoot, relative);
+  }
+  throw new Error(
+    "Missing Tauri's AppImage output plugin. Complete the Tauri build first.",
+  );
 }
 
 export async function repackUnsignedAppImage(original, plugin, execute = run) {

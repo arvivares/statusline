@@ -18,6 +18,7 @@ import {
   inventory,
   prepareAppDir,
   repackUnsignedAppImage,
+  resolveAppImagePlugin,
   verifyAppDir,
   waylandLibraries,
 } from "./prepare-appimage-linux.mjs";
@@ -64,6 +65,67 @@ async function fixture() {
   );
   return root;
 }
+
+describe.skipIf(process.platform === "win32")(
+  "Tauri AppImage output tool selection",
+  () => {
+    async function toolFixture(relative) {
+      await fixture();
+      const output = join(temporary, "bundle/appimage");
+      const cache = join(temporary, "cache");
+      await mkdir(output, { recursive: true });
+      await mkdir(cache);
+      const path = relative.startsWith("tools/")
+        ? join(output, relative)
+        : join(cache, relative);
+      await mkdir(join(path, ".."), { recursive: true });
+      await writeFile(path, elf, { mode: 0o755 });
+      return { output, cache, path };
+    }
+
+    it.each([
+      "tools/linuxdeploy-plugin-appimage.AppImage",
+      "tauri/linuxdeploy-plugin-appimage-x86_64/linuxdeploy-plugin-appimage.AppImage",
+      "tauri/linuxdeploy-plugin-appimage.AppImage",
+    ])("accepts the reviewed %s layout", async (relative) => {
+      const f = await toolFixture(relative);
+      expect(await resolveAppImagePlugin(f.output, f.cache)).toBe(f.path);
+    });
+
+    it("uses this build's copied tool before a stale cache entry", async () => {
+      const f = await toolFixture("tools/linuxdeploy-plugin-appimage.AppImage");
+      await mkdir(join(f.cache, "tauri"));
+      await writeFile(
+        join(f.cache, "tauri/linuxdeploy-plugin-appimage.AppImage"),
+        "stale",
+      );
+      expect(await resolveAppImagePlugin(f.output, f.cache)).toBe(f.path);
+    });
+
+    it("rejects a substituted symlink rather than executing it", async () => {
+      const f = await toolFixture("tools/linuxdeploy-plugin-appimage.AppImage");
+      const target = join(temporary, "substituted-tool");
+      await rm(f.path);
+      await writeFile(target, elf, { mode: 0o755 });
+      await symlink(target, f.path);
+      await expect(resolveAppImagePlugin(f.output, f.cache)).rejects.toThrow(
+        "internal regular file",
+      );
+    });
+
+    it("rejects invalid ELF tools and missing output tools", async () => {
+      const f = await toolFixture("tools/linuxdeploy-plugin-appimage.AppImage");
+      await writeFile(f.path, "not an ELF");
+      await expect(resolveAppImagePlugin(f.output, f.cache)).rejects.toThrow(
+        "x86_64 ELF",
+      );
+      await rm(f.path);
+      await expect(resolveAppImagePlugin(f.output, f.cache)).rejects.toThrow(
+        "Missing Tauri's AppImage output plugin",
+      );
+    });
+  },
+);
 
 describe.skipIf(process.platform === "win32")(
   "AppImage packaging policy",
