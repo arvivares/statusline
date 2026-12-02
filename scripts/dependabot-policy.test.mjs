@@ -97,7 +97,7 @@ test("CI tests the production Vite build without producing installers", () => {
   );
 });
 
-test("both SignPath stages use the reviewed v3.1 commit and retain explicit opt-in", () => {
+test("both SignPath stages use the reviewed v3.2 commit and retain explicit opt-in", () => {
   const workflow = readFileSync(
     new URL("../.github/workflows/desktop-installers.yml", import.meta.url),
     "utf8",
@@ -107,7 +107,7 @@ test("both SignPath stages use the reviewed v3.1 commit and retain explicit opt-
     "utf8",
   );
   const action =
-    "signpath/github-action-submit-signing-request@4a84eb4ad763290f059275786f2deed97c2c672b";
+    "signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b";
   const steps = workflow
     .split("\n      - name: ")
     .filter((step) =>
@@ -117,7 +117,7 @@ test("both SignPath stages use the reviewed v3.1 commit and retain explicit opt-
   assert.ok(preflight.includes(action));
   assert.match(workflow, /permissions:\n  actions: read\n  contents: read/u);
   for (const step of steps) {
-    assert.ok(step.includes(`uses: ${action} # v3.1`));
+    assert.ok(step.includes(`uses: ${action} # v3.2`));
     assert.ok(
       step.includes(
         "if: runner.os == 'Windows' && env.WINDOWS_SIGNED_BUILD == 'true'",
