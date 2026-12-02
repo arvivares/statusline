@@ -14,16 +14,7 @@ script_directory=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 
 find_single_bundle() {
   local pattern=$1
-  local label=$2
-  local matches=()
-  while IFS= read -r -d '' match; do
-    matches+=("$match")
-  done < <(find "$bundle_root" -type f -name "$pattern" -print0)
-  if [[ ${#matches[@]} -ne 1 ]]; then
-    echo "Expected one ${label} in ${bundle_root}, found ${#matches[@]}" >&2
-    exit 1
-  fi
-  realpath "${matches[0]}"
+  node "$script_directory/prepare-appimage-linux.mjs" --find-installer "$bundle_root" "${pattern#\*}"
 }
 
 deb=$(find_single_bundle "*.deb" "Debian package")

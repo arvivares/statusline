@@ -234,6 +234,34 @@ function run(command, args, options = {}) {
   return result.stdout?.trim();
 }
 
+export async function findLinuxInstaller(directory, suffix) {
+  requireCondition(
+    [".deb", ".rpm", ".AppImage"].includes(suffix),
+    "Unexpected installer extension.",
+  );
+  const root = await realpath(directory);
+  const matches = [];
+  async function visit(relative = "") {
+    for (const item of await readdir(join(root, relative), {
+      withFileTypes: true,
+    })) {
+      const child = join(relative, item.name);
+      // Tauri 2.13 copies linuxdeploy/output tools here. They are build tools,
+      // never installers. Other duplicate output artifacts still fail closed.
+      if (child === join("appimage", "tools")) continue;
+      if (item.isDirectory()) await visit(child);
+      else if (item.isFile() && item.name.endsWith(suffix))
+        matches.push(join(root, child));
+    }
+  }
+  await visit();
+  requireCondition(
+    matches.length === 1,
+    `Expected one ${suffix} installer in ${root}, found ${matches.length}`,
+  );
+  return matches[0];
+}
+
 async function prepareBundle(bundleArgument) {
   requireCondition(
     process.platform === "linux" && process.arch === "x64",
@@ -267,15 +295,38 @@ async function prepareBundle(bundleArgument) {
     !(await exists(`${original}.asc`)) && !(await exists(`${original}.sig`)),
     "Never rewrite a signed installer. Rebuild an unsigned candidate first.",
   );
-  const plugin = join(
-    process.env.XDG_CACHE_HOME || join(homedir(), ".cache"),
-    "tauri/linuxdeploy-plugin-appimage.AppImage",
-  );
-  requireCondition(
-    await exists(plugin),
-    "Missing Tauri's cached AppImage output plugin. Complete the Tauri build first.",
-  );
+  const plugin = await resolveAppImagePlugin(output);
   await repackUnsignedAppImage(original, plugin);
+}
+
+export async function resolveAppImagePlugin(
+  output,
+  cache = process.env.XDG_CACHE_HOME || join(homedir(), ".cache"),
+) {
+  // Tauri 2.13 copies the exact tool used by this build beside the AppDir.
+  // Retain the reviewed architecture-specific and legacy cache layouts as
+  // fallbacks; do not search PATH or recursively execute arbitrary cache files.
+  const candidates = [
+    [output, "tools/linuxdeploy-plugin-appimage.AppImage"],
+    [
+      cache,
+      "tauri/linuxdeploy-plugin-appimage-x86_64/linuxdeploy-plugin-appimage.AppImage",
+    ],
+    [cache, "tauri/linuxdeploy-plugin-appimage.AppImage"],
+  ];
+  for (const [root, relative] of candidates) {
+    if (!(await exists(join(root, relative)))) continue;
+    const canonicalRoot = await realpath(root);
+    const info = await elf(canonicalRoot, relative);
+    requireCondition(
+      (info.mode & 0o111) !== 0,
+      "AppImage output plugin must be executable.",
+    );
+    return join(canonicalRoot, relative);
+  }
+  throw new Error(
+    "Missing Tauri's AppImage output plugin. Complete the Tauri build first.",
+  );
 }
 
 export async function repackUnsignedAppImage(original, plugin, execute = run) {
@@ -358,7 +409,9 @@ if (
 ) {
   const [argument, ...extra] = process.argv.slice(2);
   try {
-    if (argument === "--verify-appdir" && extra.length === 1) {
+    if (argument === "--find-installer" && extra.length === 2) {
+      console.log(await findLinuxInstaller(extra[0], extra[1]));
+    } else if (argument === "--verify-appdir" && extra.length === 1) {
       await verifyAppDir(await realpath(extra[0]));
       console.log("AppImage compatibility policy verified.");
     } else {

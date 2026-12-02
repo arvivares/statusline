@@ -26,10 +26,14 @@
   "bundle": {
     "targets": ["deb", "rpm", "appimage"],
     "linux": {
+      "deb": {
+        "depends": ["xdg-desktop-portal", "xdg-desktop-portal-gtk", "zenity"]
+      },
       "appimage": {
         "bundleMediaFramework": false
       },
       "rpm": {
+        "depends": ["xdg-desktop-portal", "xdg-desktop-portal-gtk", "zenity"],
         "epoch": 0,
         "release": "1"
       }

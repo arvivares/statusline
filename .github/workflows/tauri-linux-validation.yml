@@ -1,0 +1,154 @@
+name: Linux GTK dependency validation
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/tauri-linux-validation.yml"
+  workflow_dispatch:
+    inputs:
+      force_build:
+        description: Ignore equivalent diagnostic artifacts and compile again
+        type: boolean
+        default: false
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  advisory:
+    name: Check RUSTSEC-2024-0429 dependency graph
+    runs-on: ubuntu-24.04
+    outputs:
+      reuse_run: ${{ steps.artifacts.outputs.reuse_run }}
+      reuse_name: ${{ steps.artifacts.outputs.reuse_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Reject affected GLib releases in the complete Cargo lockfile
+        run: |
+          python3 - <<'PY'
+          import pathlib, tomllib
+          data = tomllib.loads(pathlib.Path("apps/desktop/src-tauri/Cargo.lock").read_text())
+          versions = [p["version"] for p in data["package"] if p["name"] == "glib"]
+          assert versions, "No GLib package found; review this validation for the new graph"
+          for version in versions:
+              assert "-" not in version, f"Review pre-release GLib {version} explicitly"
+              major, minor, _ = map(int, version.split("."))
+              assert not (major == 0 and 15 <= minor < 20), f"RUSTSEC-2024-0429: glib {version}"
+          print("RUSTSEC-2024-0429: unaffected GLib versions:", ", ".join(versions))
+          PY
+
+      - name: Reuse a diagnostic build only when native inputs are identical
+        id: artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE_BUILD: ${{ inputs.force_build || false }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess, urllib.request
+          def get(path):
+              request = urllib.request.Request(
+                  "https://api.github.com/repos/" + os.environ["GITHUB_REPOSITORY"] + path,
+                  headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                           "Accept": "application/vnd.github+json"})
+              with urllib.request.urlopen(request, timeout=15) as response:
+                  return json.load(response)
+          run_id, name = "", ""
+          if os.environ["FORCE_BUILD"] != "true":
+              try:
+                  branch = os.environ.get("GITHUB_HEAD_REF") or os.environ["GITHUB_REF_NAME"]
+                  repository_id = int(os.environ["GITHUB_REPOSITORY_ID"])
+                  for artifact in get("/actions/artifacts?per_page=100")["artifacts"]:
+                      source = artifact.get("workflow_run", {})
+                      sha = source.get("head_sha", "")
+                      if (artifact["expired"] or
+                          not artifact["name"].startswith("diagnostic-linux-packages-") or
+                          source.get("head_branch") != branch or
+                          source.get("head_repository_id") != repository_id or
+                          not re.fullmatch(r"[0-9a-f]{40}", sha)):
+                          continue
+                      workflow = get("/actions/runs/" + str(source["id"]))
+                      if (workflow["path"] != ".github/workflows/tauri-linux-validation.yml" or
+                          workflow["status"] != "completed"):
+                          continue
+                      # Only CI orchestration and the input-driving shell harness
+                      # may differ. Native/frontend sources, lockfiles, packaging,
+                      # Cargo profiles and protocol inputs must match. Use the
+                      # force_build input when changing compiler environment flags.
+                      equivalent = subprocess.run([
+                          "git", "diff", "--quiet", sha, "HEAD", "--", ".",
+                          ":(exclude).github/workflows/tauri-linux-validation.yml",
+                          ":(exclude).github/workflows/desktop-installers.yml",
+                          ":(exclude)apps/desktop/scripts/smoke-dialog-linux.sh"])
+                      if equivalent.returncode == 0:
+                          run_id, name = str(source["id"]), artifact["name"]
+                          print("Reusing identical native inputs from", sha)
+                          break
+              except (OSError, ValueError, KeyError) as error:
+                  print("Diagnostic cache unavailable; using a fresh build:", type(error).__name__)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write("reuse_run=" + run_id + "\nreuse_name=" + name + "\n")
+          PY
+
+  linux-installers:
+    name: Build and test unsigned Linux packages
+    needs: advisory
+    if: needs.advisory.outputs.reuse_run == ''
+    uses: ./.github/workflows/desktop-installers.yml
+    with:
+      platform: linux
+      sign_windows: false
+      sign_macos: false
+      sign_linux: false
+      release: false
+
+  cached-linux-tests:
+    name: Recheck identical Linux binaries (${{ matrix.os }})
+    needs: advisory
+    if: needs.advisory.outputs.reuse_run != ''
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ".node-version"
+      - name: Install isolated GUI test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            dbus-x11 file rpm xvfb xauth xdotool openbox scrot libegl1 libgl1-mesa-dri \
+            libwayland-client0 libwayland-server0 libwayland-cursor0 libwayland-egl1 \
+            xdg-desktop-portal xdg-desktop-portal-gtk zenity
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.advisory.outputs.reuse_name }}
+          run-id: ${{ needs.advisory.outputs.reuse_run }}
+          github-token: ${{ github.token }}
+          path: linux-validation
+      - name: Check DEB and AppImage readiness with the current scripts
+        run: bash apps/desktop/scripts/smoke-installers-linux.sh linux-validation/bundle
+      - name: Check native portal file selection and cancellation
+        run: |
+          chmod +x linux-validation/examples/dialog-smoke
+          bash apps/desktop/scripts/smoke-dialog-linux.sh linux-validation/examples/dialog-smoke
+      - name: Retain isolated picker evidence after a failed interaction
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: diagnostic-picker-${{ matrix.os }}-${{ github.sha }}-attempt-${{ github.run_attempt }}
+          path: |
+            /tmp/statusline-dialog-smoke.*/*.png
+            /tmp/statusline-dialog-smoke.*/*.log
+            /tmp/statusline-dialog-smoke.*/*.result
+          if-no-files-found: warn
+          retention-days: 1

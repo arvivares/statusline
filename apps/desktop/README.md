@@ -29,6 +29,13 @@ La candidata 0.1.23 recupera el foco principal y las filas abiertas de **Otras c
 4. Los [prerrequisitos de Tauri](https://v2.tauri.app/start/prerequisites/) del sistema.
 5. Un Statusline Relay local o un origen HTTPS desplegado según [SETUP.md](../../SETUP.md).
 
+En Linux, el selector de archivos usa XDG Desktop Portal. Deben estar instalados
+`xdg-desktop-portal`, un backend compatible (por ejemplo `xdg-desktop-portal-gtk`)
+y `zenity`. DEB y RPM declaran estas dependencias; para AppImage deben estar
+disponibles en el sistema anfitrión. La actualización a Tauri 2.13 conserva GTK 3
+con bindings nuevos y GLib 0.22, y está en validación para el
+[issue de seguridad #7](https://github.com/arvivares/statusline/issues/7).
+
 Statusline busca standalone, npm, Homebrew, Volta, NVM, FNM, asdf, mise y PATH. Si la aplicación gráfica hereda un PATH incompleto, abre Source Settings y selecciona el ejecutable. STATUSLINE_CODEX_PATH permanece como override de administración.
 
 En macOS también busca ChatGPT.app y Codex.app en `/Applications` y en la carpeta
