@@ -769,7 +769,7 @@ for (const requiredWorkflowToken of [
   "SIGNPATH_INSTALLER_ARTIFACT_CONFIGURATION_SLUG",
   "SIGNPATH_EXPECTED_SIGNER_SUBJECT",
   "unix",
-  "signpath/github-action-submit-signing-request@4a84eb4ad763290f059275786f2deed97c2c672b",
+  "signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b",
   "Build Windows application without bundling",
   "--no-bundle",
   "Bundle Windows installers without recompiling",
