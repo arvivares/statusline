@@ -150,7 +150,7 @@ dependencies {
     implementation("com.google.firebase:firebase-installations")
     implementation("com.google.firebase:firebase-messaging")
     // Compose 1.13 requires compileSdk 37.1; targetSdk remains independently pinned to 36.
-    val composeBOM = platform("androidx.compose:compose-bom:2026.11.01")
+    val composeBOM = platform("androidx.compose:compose-bom:2026.12.00")
 
     implementation(composeBOM)
     androidTestImplementation(composeBOM)
