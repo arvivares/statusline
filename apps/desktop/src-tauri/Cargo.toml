@@ -22,9 +22,9 @@ tauri-build = { version = "=2.7.2", features = [] }
 [dependencies]
 base64 = { version = "=0.23.1", default-features = false, features = ["std"] }
 ring = "=0.17.14"
-minisign-verify = "=0.3.0"
-serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = "=1.0.154"
+minisign-verify = "=0.3.2"
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
 sys-locale = "=0.3.2"
 tauri = { version = "=2.12.2", features = ["tray-icon", "macos-private-api"] }
 tauri-plugin-dialog = "=2.8.4"
@@ -36,7 +36,7 @@ time = { version = "=0.3.55", features = ["parsing"] }
 thiserror = "=2.0.21"
 keyring = "=4.2.0"
 reqwest = { version = "=0.13.5", default-features = false, features = ["json", "rustls"] }
-tokio = { version = "=1.54.1", features = ["fs", "io-util", "macros", "net", "process", "sync", "time"] }
+tokio = { version = "=1.54.2", features = ["fs", "io-util", "macros", "net", "process", "sync", "time"] }
 uuid = { version = "=1.29.3", features = ["serde", "v4"] }
 
 [target.'cfg(windows)'.dependencies]
@@ -49,10 +49,10 @@ libc = "=0.2.191"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 flate2 = "=1.1.11"
-tar = "=0.4.46"
+tar = "=0.4.47"
 
 [dev-dependencies]
-tokio = { version = "=1.54.1", features = ["rt", "test-util"] }
+tokio = { version = "=1.54.2", features = ["rt", "test-util"] }
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]
